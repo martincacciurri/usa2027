@@ -1,4 +1,4 @@
-const CACHE = 'viaje-usa-2027-v7';
+const CACHE = 'viaje-usa-2027-v8';
 const SHELL = ['./', './index.html', './manifest.json', './logo.png', './favicon.ico', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', e => {
