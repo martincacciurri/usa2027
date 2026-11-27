@@ -1,5 +1,5 @@
-const CACHE = 'viaje-usa-2027-v3';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'viaje-usa-2027-v4';
+const SHELL = ['./', './index.html', './manifest.json', './logo.png', './favicon.ico', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
