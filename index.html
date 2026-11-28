@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Viaje USA">
-<meta name="description" content="Itinerario de Nueva York y Miami, abril 2027">
+<meta name="description" content="Itinerario de viaje, abril 2027">
 <title>Itinerario USA abril 2027</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -29,6 +29,8 @@ h1{font-size:20px;font-weight:500;margin:0}
 .trip{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:10px;align-items:flex-end}
 .trip label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 .trip input[type=date]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;color-scheme:dark}
+.chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.dchip{font-size:12px;border:1px solid;border-radius:999px;padding:2px 10px;white-space:nowrap}
 .triperr{font-size:12px;color:var(--err);min-height:16px;width:100%}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;padding:14px 24px 32px;align-items:start}
 .wrap.nopool{grid-template-columns:minmax(0,1fr)}
@@ -41,7 +43,7 @@ h2{font-size:15px;font-weight:500;margin:0}
 .chip{border:1px solid var(--line);border-radius:999px;padding:3px 9px;cursor:pointer;background:transparent;color:var(--text);display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px}
 .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .chip.on{background:var(--panel2);border-color:var(--muted)}
-input[type=text],input[type=time],input[type=number],input[type=url],select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;width:100%}
+input[type=text],input[type=time],input[type=number],input[type=url],input[type=date],select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;width:100%;color-scheme:dark}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .act{display:flex;align-items:center;gap:8px;border:1px solid;border-radius:8px;padding:7px 8px;margin-bottom:6px;cursor:pointer;user-select:none;min-width:0}
 .act .n{flex:1;font-size:13px;min-width:0;overflow-wrap:anywhere}
@@ -83,7 +85,7 @@ button.empty:hover{border-color:var(--muted);color:var(--text)}
 .fl .m{margin-top:4px;font-size:12px}
 iframe.mini{width:100%;height:120px;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:block;pointer-events:none}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(400px,92vw)}
-dialog.wide{width:min(460px,94vw)}
+dialog.wide{width:min(520px,94vw)}
 dialog.info{width:min(940px,96vw);padding:0;overflow:hidden;max-height:92vh;overflow-y:auto}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
@@ -114,6 +116,11 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
 .stags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .stag{display:inline-flex;align-items:center;gap:8px;border:1px solid;border-radius:999px;padding:6px 10px;background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:13px}
 .stag .m{font-size:11px}
+/* Destinos */
+.drow{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.drow input[type=text]{flex:1;min-width:120px}
+.drow input[type=date]{width:auto}
+.drow input[type=color]{width:38px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
 @media(max-width:820px){
   .wrap{grid-template-columns:minmax(0,1fr);padding:12px 14px 28px}
   .pool{position:static;max-height:none}
@@ -132,11 +139,12 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
   <div class="hl">
     <img class="logo" src="logo.png" alt="Logo Estados Unidos">
     <div>
-      <h1>Itinerario · Nueva York y Miami · Abril 2027</h1>
+      <h1>Itinerario de viaje · Abril 2027</h1>
       <div class="trip">
         <label>Sale de Argentina <input type="date" id="tStart"></label>
         <label>Vuelve a Argentina <input type="date" id="tEnd"></label>
-        <label>Vuelo a Miami <input type="date" id="tMia"></label>
+        <button class="btn" id="btnDest">Destinos</button>
+        <div class="chips" id="destChips"></div>
         <div class="triperr" id="tripErr"></div>
       </div>
     </div>
@@ -199,9 +207,28 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
   </div>
 </dialog>
 
+<dialog id="dlgDest" class="wide">
+  <h2>Destinos del viaje</h2>
+  <p class="hint">Cada destino empieza el día que llegás ahí. Cada día toma el destino que le corresponde y sólo acepta actividades de ese destino.</p>
+  <div id="dList" style="margin-top:12px"></div>
+  <label class="f">Agregar destino</label>
+  <div class="drow">
+    <input type="text" id="dName" placeholder="Ej: Miami, Boston, Washington">
+  </div>
+  <div class="drow">
+    <label class="f" style="margin:0">Llegada <input type="date" id="dFrom"></label>
+    <span class="hint" style="margin:0">Nueva York y Miami tienen su color propio.</span>
+  </div>
+  <p class="err" id="dErr"></p>
+  <div class="row" style="justify-content:flex-end;margin:6px 0 0">
+    <button class="btn" id="dClose" type="button">Cerrar</button>
+    <button class="btn primary" id="dAdd" type="button">Agregar</button>
+  </div>
+</dialog>
+
 <dialog id="dlgSearch" class="wide">
   <h2>Buscar una actividad</h2>
-  <p class="hint">Estas son las actividades que todavía no están en ningún día.</p>
+  <p class="hint">Estas son las actividades de este destino que todavía no están en ningún día.</p>
   <div class="stags" id="sTags"></div>
   <div class="row" style="justify-content:flex-end;margin:14px 0 0">
     <button class="btn" id="sClose" type="button">Cerrar</button>
@@ -232,8 +259,8 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
   <input type="text" id="nName" placeholder="Ej: Teatro Apollo">
   <div class="row" style="margin:10px 0 0;gap:10px">
     <div style="flex:1">
-      <label class="f" for="nCity">Ciudad</label>
-      <select id="nCity"><option value="ny">Nueva York</option><option value="mia">Miami</option></select>
+      <label class="f" for="nCity">Destino</label>
+      <select id="nCity"></select>
     </div>
     <div style="flex:1">
       <label class="f" for="nCat">Categoría</label>
@@ -264,7 +291,8 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 
-const KEY = 'itinerario-usa-2027-v2';
+const KEY = 'itinerario-usa-2027-v3';
+const KEY_V2 = 'itinerario-usa-2027-v2';
 const KEY_V1 = 'itinerario-usa-2027-v1';
 /* En equipos con mouse se muestra la vista previa al pasar el cursor; en táctiles, el tap abre la ventana de información */
 const HOVER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -276,14 +304,15 @@ const CAT = {
   paseo:    {label:'Parque y paseo', color:'#79C0FF'},
   compras:  {label:'Compras',        color:'#F778BA'},
   show:     {label:'Espectáculo',    color:'#39C5CF'},
-  ciudad:   {label:'Ciudad y playa', color:'#8B949E'},
-  vuelo:    {label:'Vuelo',          color:'#58A6FF'}
+  ciudad:   {label:'Ciudad y playa', color:'#8B949E'}
 };
-// Cambiá estos colores acá si querés otro tono de verde o de rojo.
-const CITY = {
-  ny:  {label:'Nueva York', color:'#1E9E5A', tz:'America/New_York'},
-  mia: {label:'Miami',      color:'#E5484D', tz:'America/New_York'}
+
+/* Destinos conocidos: el id se usa para las actividades del catálogo. Si agregás uno con el mismo nombre, se reutilizan sus actividades. */
+const KNOWN = {
+  ny:  {name:'Nueva York', color:'#1E9E5A'},
+  mia: {name:'Miami',      color:'#E5484D'}
 };
+const PALETTE = ['#E3B341','#A371F7','#39C5CF','#F58426','#F778BA','#79C0FF','#58A6FF','#D2F45F'];
 
 /* Logo oficial de la NBA: subí el archivo nba-logo.png a la raíz del repo. Si falta, aparece el texto "NBA". */
 const nbaHTML = () => '<img class="nba" src="nba-logo.png" alt="NBA" onerror="this.classList.add(\'bad\')"><span class="nbatxt">NBA</span>';
@@ -292,9 +321,12 @@ const KNICKS_TICKETS = 'https://www.ticketmaster.com/new-york-knicks-tickets/art
 const NETS_TICKETS = 'https://www.nba.com/nets/tickets';
 const HEAT_TICKETS = 'https://www.nba.com/heat/tickets';
 
-/* Fechas: el viaje se define con salida, vuelta y vuelo a Miami. Los días van desde el día después de salir hasta la vuelta.
-   Los días de Nueva York son los anteriores al vuelo a Miami; los de Miami, desde ese día. */
-const DEFAULT_TRIP = {start:'2027-04-02', end:'2027-04-16', mia:'2027-04-13'};
+/* Viaje: salida y vuelta de Argentina, y destinos. Cada destino tiene "from": el día que llegás.
+   Los días van desde el día después de salir hasta la vuelta. */
+const DEFAULT_TRIP = {
+  start:'2027-04-02', end:'2027-04-16',
+  dests:[{id:'ny', name:'Nueva York', color:'#1E9E5A', from:'2027-04-03'}]
+};
 const ID_DATE = {d1:'2027-04-03',d2:'2027-04-04',d3:'2027-04-05',d4:'2027-04-06',d5:'2027-04-07',d6:'2027-04-08',d7:'2027-04-09',d8:'2027-04-10',d9:'2027-04-11',d10:'2027-04-12',m1:'2027-04-13',m2:'2027-04-14',m3:'2027-04-15',m4:'2027-04-16'};
 
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -303,12 +335,38 @@ const partsOf = s => s.split('-').map(Number);
 const wdayOf = s => { const [y,m,d] = partsOf(s); return new Date(Date.UTC(y, m-1, d)).getUTCDay(); };
 const addDays = (s, n) => { const [y,m,d] = partsOf(s); return new Date(Date.UTC(y, m-1, d+n)).toISOString().slice(0,10); };
 const fmtLong = s => { const [,m,d] = partsOf(s); return `${SEMANA[wdayOf(s)]} ${d} de ${MESES[m-1]}`; };
-const cityForDate = s => (s >= trip.mia ? 'mia' : 'ny');
-function tripValid(t){
-  return !!(t.start && t.end && t.mia) && t.start < t.end && t.start < t.mia && t.mia <= t.end;
+
+/* Destinos */
+let trip = JSON.parse(JSON.stringify(DEFAULT_TRIP));
+const sortedDests = () => [...trip.dests].sort((a, b) => a.from.localeCompare(b.from));
+const destById = id => trip.dests.find(d => d.id === id) || null;
+const inTrip = id => !!destById(id);
+function labelOf(id){ const d = destById(id); return d ? d.name : (KNOWN[id] ? KNOWN[id].name : id); }
+function colorOf(id){ const d = destById(id); return d ? d.color : (KNOWN[id] ? KNOWN[id].color : '#8B949E'); }
+const cityOf = a => ({label: labelOf(a.city), color: colorOf(a.city)});
+/* Destino de un día: el último cuyo "from" ya llegó; antes de la primera llegada, el primero */
+function cityForDate(s){
+  const list = sortedDests();
+  let cur = list[0].id;
+  list.forEach(d => { if (d.from <= s) cur = d.id; });
+  return cur;
 }
 
-/* Eventos de fecha fija: no se mueven. Sólo aparecen si caen dentro del viaje y su ciudad coincide con la del día (los vuelos no tienen esa restricción). */
+/* Validación del viaje y de los destinos */
+function validateTrip(t, dests){
+  if (!t.start || !t.end || t.start >= t.end) return 'La vuelta tiene que ser después de la salida.';
+  if (!dests.length) return 'Tiene que haber al menos un destino.';
+  const froms = new Set();
+  for (const d of dests) {
+    if (!d.name || !d.name.trim()) return 'Cada destino necesita un nombre.';
+    if (!d.from || d.from <= t.start || d.from > t.end) return `La llegada a ${d.name} tiene que caer entre la salida y la vuelta.`;
+    if (froms.has(d.from)) return 'Dos destinos no pueden empezar el mismo día.';
+    froms.add(d.from);
+  }
+  return null;
+}
+
+/* Eventos de fecha fija: no se mueven. Aparecen sólo si su fecha está en el viaje y su destino coincide con el del día. */
 const BASE_ACTS = [
   {id:'intrepid',  name:'Intrepid Museum', cat:'museo', free:false, city:'ny', q:'Intrepid Sea, Air & Space Museum New York', wiki:'Intrepid Sea, Air & Space Museum',
    hrs:{all:'10:00 a 17:00'}, tickets:'https://www.intrepidmuseum.org/ticket-information'},
@@ -341,16 +399,13 @@ const BASE_ACTS = [
    hrs:{all:'9:30 a 16:30 (visitas guiadas 11:30, 12:30, 13:30 y 14:30)', 2:'Cerrado (martes)'}, tickets:'https://vizcaya.org/'},
   {id:'bayside',   name:'Bayside Marketplace', cat:'compras', free:true, city:'mia', q:'Bayside Marketplace Miami', wiki:'Bayside Marketplace'},
 
-  /* Eventos de fecha fija */
   {id:'knicks-bos', name:'Knicks vs Boston (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-04':'19:30'}, tickets:KNICKS_TICKETS},
   {id:'knicks-det', name:'Knicks vs Pistons (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-09':'19:00'}, tickets:KNICKS_TICKETS},
   {id:'knicks-pac', name:'Knicks vs Pacers (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-11':'18:00'}, tickets:KNICKS_TICKETS},
   {id:'nets-tor',   name:'Nets vs Toronto (Brooklyn)', cat:'nba', free:false, city:'ny', q:'Barclays Center Brooklyn', wiki:'Barclays Center', fixed:{'2027-04-11':'18:00'}, tickets:NETS_TICKETS},
   {id:'heat-76',    name:'Heat vs 76ers (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-08':'19:00'}, tickets:HEAT_TICKETS},
   {id:'heat-wiz',   name:'Heat vs Wizards (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-09':'20:00'}, tickets:HEAT_TICKETS},
-  {id:'heat-magic', name:'Heat vs Magic (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-11':'18:00'}, tickets:HEAT_TICKETS},
-  /* La fecha de este vuelo se toma de "Vuelo a Miami" (se actualiza en applyTrip) */
-  {id:'vuelo-tras', name:'Vuelo Nueva York → Miami (JFK → MIA)', cat:'vuelo', free:false, city:'ny', q:'John F. Kennedy International Airport New York', wiki:'', fixed:{}}
+  {id:'heat-magic', name:'Heat vs Magic (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-11':'18:00'}, tickets:HEAT_TICKETS}
 ];
 
 let custom = [];
@@ -377,20 +432,18 @@ const DEFAULT_PLAN = {
   m4:[]
 };
 
-/* Días del viaje, generados a partir de las fechas */
+/* Días del viaje, generados a partir de las fechas y los destinos */
 let DAYS = [];
-let trip = {...DEFAULT_TRIP};
 function buildDays(){
   const out = [];
   let s = addDays(trip.start, 1), n = 1;
   while (s <= trip.end) {
-    out.push({id:s, n, city:cityForDate(s), date:s, label:fmtLong(s)});
+    const c = cityForDate(s);
+    out.push({id:s, n, city:c, date:s, label:fmtLong(s)});
     s = addDays(s, 1); n++;
   }
   DAYS = out;
 }
-const cityOf = a => CITY[a.city];
-const dayById = id => DAYS.find(d => d.id === id);
 
 let uidCounter = 0;
 const newUid = () => 'u' + Date.now().toString(36) + (uidCounter++);
@@ -413,29 +466,34 @@ function hoursOn(a, dayId){
   return a.hrs.all || null;
 }
 const isClosed = v => v === null || /^(Cerrado|Sin )/.test(v);
+/* Un lugar sólo se ofrece en días de su destino y en los que abre */
 function allowedDays(a){
-  return DAYS.filter(d => !a.hrs || !isClosed(hoursOn(a, d.id)));
+  return DAYS.filter(d => d.city === a.city && (!a.hrs || !isClosed(hoursOn(a, d.id))));
 }
 
-/* Eventos fijos que corresponden a un día */
 const sortKey = t => /^\d/.test(t) ? t : 'zz' + t;
+function dayCity(dayId){ const d = DAYS.find(x => x.id === dayId); return d ? d.city : null; }
 function fixedHereFor(dayId){
-  const day = dayById(dayId);
-  if (!day) return [];
-  return ACTS.filter(a => a.fixed && a.fixed[dayId] && (a.cat === 'vuelo' || a.city === day.city));
+  const c = dayCity(dayId);
+  if (!c) return [];
+  return ACTS.filter(a => a.fixed && a.fixed[dayId] && a.city === c);
 }
-/* Entradas de un día: las del usuario más los eventos de fecha fija */
+/* Entradas de un día: las del usuario (del destino del día) más los eventos de fecha fija */
 function entriesFor(dayId){
-  const mine = (state[dayId] || []).filter(en => A[en.act] && !A[en.act].fixed);
+  const c = dayCity(dayId);
+  const mine = (state[dayId] || []).filter(en => A[en.act] && !A[en.act].fixed && A[en.act].city === c);
   const locked = fixedHereFor(dayId)
     .map(a => ({uid:'L-' + a.id, act:a.id, time:a.fixed[dayId], locked:true, note:''}));
   return mine.concat(locked).sort((x, y) => sortKey(x.time).localeCompare(sortKey(y.time)));
 }
-/* Actividades (no fijas) que todavía no están en ningún día */
+/* Actividades del viaje (de destinos cargados) que todavía no están en ningún día */
 function unplaced(){
   const used = new Set();
   Object.values(state).forEach(arr => arr.forEach(en => used.add(en.act)));
-  return ACTS.filter(a => !a.fixed && a.cat !== 'vuelo' && !used.has(a.id));
+  return ACTS.filter(a => !a.fixed && inTrip(a.city) && !used.has(a.id));
+}
+function tripActs(){
+  return ACTS.filter(a => !a.fixed && a.cat && inTrip(a.city));
 }
 
 function freshPlan(){
@@ -445,43 +503,42 @@ function freshPlan(){
   }
   return o;
 }
-function load(){
-  try {
-    const s2 = localStorage.getItem(KEY);
-    if (s2) return JSON.parse(s2);
-    const s1 = localStorage.getItem(KEY_V1);
-    if (s1) return migrate(JSON.parse(s1));
-  } catch(e){}
-  return null;
-}
-/* Pasa los datos de la versión anterior (días numerados) a fechas */
-function migrate(o){
-  const plan = {};
-  if (o && o.plan) Object.entries(o.plan).forEach(([k, arr]) => { plan[ID_DATE[k] || k] = arr; });
-  return {trip:{...DEFAULT_TRIP}, plan, custom: Array.isArray(o && o.custom) ? o.custom : []};
-}
-function save(){
-  try { localStorage.setItem(KEY, JSON.stringify({trip, plan: state, custom})); } catch(e){}
-}
-
 let state = freshPlan();
 let filterCat = null;
 let pending = null;
 let searchDay = null;
 
+function load(){
+  try {
+    const s3 = localStorage.getItem(KEY);
+    if (s3) return JSON.parse(s3);
+    const s2 = localStorage.getItem(KEY_V2);
+    if (s2) return migrateV2(JSON.parse(s2));
+    const s1 = localStorage.getItem(KEY_V1);
+    if (s1) return migrateV2({plan: Object.fromEntries(Object.entries(JSON.parse(s1).plan || {}).map(([k, v]) => [ID_DATE[k] || k, v])), custom: JSON.parse(s1).custom});
+  } catch(e){}
+  return null;
+}
+/* Versión anterior: el viaje pasa a sólo Nueva York; las actividades de Miami quedan guardadas y reaparecen si agregás Miami */
+function migrateV2(o){
+  return {trip: JSON.parse(JSON.stringify(DEFAULT_TRIP)), plan: o.plan || {}, custom: Array.isArray(o.custom) ? o.custom : []};
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify({trip, plan: state, custom})); } catch(e){}
+}
+
 function applyData(data){
   if (!data || !data.plan) return false;
   state = data.plan;
   custom = Array.isArray(data.custom) ? data.custom : [];
-  trip = (data.trip && tripValid(data.trip)) ? {...data.trip} : {...DEFAULT_TRIP};
+  if (data.trip && !validateTrip(data.trip, data.trip.dests || [])) trip = data.trip;
+  else trip = JSON.parse(JSON.stringify(DEFAULT_TRIP));
   rebuildActs();
   return true;
 }
 
-/* Aplica las fechas del viaje: arma los días, el vuelo a Miami y los eventos */
+/* Aplica el viaje: arma los días y completa las listas vacías */
 function applyTrip(){
-  const v = BASE_ACTS.find(a => a.id === 'vuelo-tras');
-  v.fixed = {[trip.mia]:'A confirmar'};
   rebuildActs();
   buildDays();
   DAYS.forEach(d => { if (!state[d.id]) state[d.id] = []; });
@@ -493,39 +550,117 @@ function applyTrip(){
   applyTrip();
   setTripInputs();
   const sel = document.getElementById('nCat');
-  sel.innerHTML = Object.entries(CAT).filter(([k]) => k !== 'vuelo').map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join('');
+  sel.innerHTML = Object.entries(CAT).map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join('');
   renderLegend();
   renderAll();
 })();
 
-/* Fechas del viaje en el encabezado */
+/* Encabezado: fechas, destinos */
 function setTripInputs(){
   document.getElementById('tStart').value = trip.start;
   document.getElementById('tEnd').value = trip.end;
-  document.getElementById('tMia').value = trip.mia;
 }
+function renderHeader(){
+  const box = document.getElementById('destChips');
+  box.innerHTML = sortedDests().map(d =>
+    `<span class="dchip" style="color:${d.color};border-color:${d.color}">${esc(d.name)} · desde ${esc(fmtShort(d.from))}</span>`
+  ).join('');
+}
+function fmtShort(s){ const [,m,d] = partsOf(s); return `${d}/${m}`; }
+
 function onTripInput(){
   const t = {
     start: document.getElementById('tStart').value,
-    end: document.getElementById('tEnd').value,
-    mia: document.getElementById('tMia').value
+    end: document.getElementById('tEnd').value
   };
   const err = document.getElementById('tripErr');
-  if (!tripValid(t)) {
-    err.textContent = 'Revisá las fechas: la vuelta tiene que ser después de la salida, y el vuelo a Miami tiene que caer entre ambas.';
+  const e = validateTrip({...t}, trip.dests);
+  if (!t.start || !t.end || e) {
+    err.textContent = e || 'Completá las dos fechas.';
     return;
   }
   err.textContent = '';
-  trip = t;
-  applyTrip();
-  save(); renderAll();
+  trip = {...trip, ...t};
+  applyTrip(); save(); renderAll();
 }
-['tStart','tEnd','tMia'].forEach(id => document.getElementById(id).addEventListener('change', onTripInput));
+['tStart','tEnd'].forEach(id => document.getElementById(id).addEventListener('change', onTripInput));
+
+/* Destinos: ventana para ver, cambiar, agregar y quitar */
+function applyDests(nd){
+  const e = validateTrip(trip, nd);
+  if (e) return e;
+  trip = {...trip, dests: nd.map(d => ({...d}))};
+  applyTrip(); save(); renderAll();
+  return null;
+}
+function renderDestList(){
+  const box = document.getElementById('dList');
+  box.innerHTML = '';
+  sortedDests().forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'drow';
+    row.innerHTML = `<input type="color" value="${esc(d.color)}" aria-label="Color">` +
+      `<input type="text" value="${esc(d.name)}" aria-label="Nombre">` +
+      `<input type="date" value="${esc(d.from)}" aria-label="Llegada">` +
+      `<button class="x" type="button" aria-label="Quitar destino">×</button>`;
+    const [col, name, from, del] = row.children;
+    col.addEventListener('change', () => {
+      const nd = trip.dests.map(x => x.id === d.id ? {...x, color: col.value} : x);
+      showDestErr(applyDests(nd)); renderDestList();
+    });
+    name.addEventListener('change', () => {
+      const nd = trip.dests.map(x => x.id === d.id ? {...x, name: name.value.trim()} : x);
+      showDestErr(applyDests(nd)); renderDestList();
+    });
+    from.addEventListener('change', () => {
+      const nd = trip.dests.map(x => x.id === d.id ? {...x, from: from.value} : x);
+      showDestErr(applyDests(nd)); renderDestList();
+    });
+    del.addEventListener('click', () => {
+      if (trip.dests.length === 1) { showDestErr('El viaje necesita al menos un destino.'); return; }
+      if (!confirm(`¿Quitar ${d.name} del viaje? Sus actividades quedan guardadas y reaparecen si lo volvés a agregar.`)) return;
+      showDestErr(applyDests(trip.dests.filter(x => x.id !== d.id)));
+      renderDestList();
+    });
+    box.appendChild(row);
+  });
+}
+function showDestErr(msg){ document.getElementById('dErr').textContent = msg || ''; }
+
+document.getElementById('btnDest').addEventListener('click', () => {
+  showDestErr('');
+  document.getElementById('dName').value = '';
+  document.getElementById('dFrom').value = '';
+  renderDestList();
+  document.getElementById('dlgDest').showModal();
+});
+document.getElementById('dClose').addEventListener('click', () => document.getElementById('dlgDest').close());
+document.getElementById('dAdd').addEventListener('click', () => {
+  const name = document.getElementById('dName').value.trim();
+  const from = document.getElementById('dFrom').value;
+  if (!name) { showDestErr('Escribí el nombre del destino.'); return; }
+  if (!from) { showDestErr('Elegí la fecha de llegada.'); return; }
+  const key = name.toLowerCase();
+  let id = null;
+  if (['nueva york','new york','ny','nyc'].includes(key)) id = 'ny';
+  else if (['miami','miami beach'].includes(key)) id = 'mia';
+  if (id && inTrip(id)) { showDestErr(`${KNOWN[id].name} ya está en el viaje.`); return; }
+  if (!id) id = 'x' + newUid();
+  const known = KNOWN[id];
+  const used = new Set(trip.dests.map(d => d.color));
+  const color = known ? known.color : (PALETTE.find(c => !used.has(c)) || PALETTE[0]);
+  const err = applyDests([...trip.dests, {id, name: known ? known.name : name, color, from}]);
+  if (err) { showDestErr(err); return; }
+  document.getElementById('dName').value = '';
+  document.getElementById('dFrom').value = '';
+  showDestErr('');
+  renderDestList();
+});
 
 function renderLegend(){
   const box = document.getElementById('legend');
   box.innerHTML = '';
-  Object.entries(CAT).filter(([k]) => k !== 'vuelo').forEach(([key, c]) => {
+  Object.entries(CAT).forEach(([key, c]) => {
     const b = document.createElement('button');
     b.className = 'chip' + (filterCat === key ? ' on' : '');
     b.innerHTML = `<i style="background:${c.color}"></i>${esc(c.label)}`;
@@ -551,8 +686,7 @@ function renderPool(){
   const q = document.getElementById('search').value.trim().toLowerCase();
   const onlyFree = document.getElementById('onlyFree').checked;
   list.innerHTML = '';
-  const items = ACTS.filter(a =>
-    !a.fixed && a.cat !== 'vuelo' &&
+  const items = tripActs().filter(a =>
     (!filterCat || a.cat === filterCat) &&
     (!onlyFree || a.free) &&
     (!q || a.name.toLowerCase().includes(q))
@@ -562,7 +696,7 @@ function renderPool(){
     const el = document.createElement('div');
     el.className = 'act';
     el.draggable = true;
-    paintItem(el, CAT[a.cat].color);
+    paintItem(el, cityOf(a).color);
     el.innerHTML = `<div class="n">${esc(a.name)}<div class="m">${esc(CAT[a.cat].label)} · ${esc(cityOf(a).label)}</div></div>` +
       (a.free ? '<span class="badge">Gratis</span>' : '') +
       (a.custom ? '<button class="del" aria-label="Borrar actividad">×</button>' : '') +
@@ -597,11 +731,11 @@ function deleteCustom(id){
   save(); renderAll();
 }
 
-/* Ruta del día a pie (Google Maps), con las actividades del día en la misma ciudad */
-function dayRouteLinks(dayId, cityId){
+/* Ruta del día a pie (Google Maps), con las actividades del día */
+function dayRouteLinks(dayId){
   const pts = entriesFor(dayId)
     .map(en => A[en.act])
-    .filter(a => a && a.cat !== 'vuelo' && a.city === cityId)
+    .filter(a => a && a.cat)
     .map(a => a.q || a.name);
   if (pts.length < 2) return '';
   return `<a href="${esc(dirLink(pts, 'walking'))}" target="_blank" rel="noopener">Ver ruta</a>`;
@@ -626,7 +760,7 @@ function renderDayCard(d, card){
   card.className = 'day';
   card.innerHTML =
     `<div class="dh"><div class="dn">Día ${d.n}</div><span class="tag" style="background:${city.color}">${esc(city.label)}</span></div>` +
-    `<div class="dh2"><div class="dd">${esc(d.label)}</div><div class="rt">${dayRouteLinks(d.id, d.city)}</div></div>` +
+    `<div class="dh2"><div class="dd">${esc(d.label)}</div><div class="rt">${dayRouteLinks(d.id)}</div></div>` +
     `<div class="list"></div>`;
   const list = card.querySelector('.list');
   if (!items.length) {
@@ -644,7 +778,7 @@ function renderDayCard(d, card){
     const row = document.createElement('div');
     row.className = 'entry' + (en.locked ? ' locked' : '');
     row.draggable = !en.locked;
-    paintItem(row, CAT[a.cat].color);
+    paintItem(row, cityOf(a).color);
     row.innerHTML = `<span class="t">${esc(en.time)}</span>` +
       `<span class="n">${esc(a.name)}` +
       (h ? `<span class="note${isClosed(h) ? ' warn' : ''}">Ese día: ${esc(h)}</span>` : '') +
@@ -697,13 +831,18 @@ function renderDayCard(d, card){
   });
 }
 
-/* Línea de tiempo: vuelo de ida (día de salida), los días del viaje y el vuelo de vuelta (día de regreso) */
+/* Línea de tiempo: vuelo de ida, los días del viaje y el vuelo de vuelta */
 function renderDays(){
   const wrap = document.getElementById('days');
   wrap.innerHTML = '';
+  const list = sortedDests();
+  const first = list[0], last = list[list.length - 1];
+  const isNY = first.id === 'ny';
   wrap.appendChild(flightCard({
-    title:'Vuelo de ida', dateLbl:`${fmtLong(trip.start)} · sale 21:15 hs`, route:'Ezeiza → JFK',
-    detail:`Llega ${fmtLong(addDays(trip.start, 1))}, 06:59 hs · American, directo, ≈10 h 44 min`, price:'Desde ≈ US$792 ida y vuelta (referencia)',
+    title:'Vuelo de ida', dateLbl: isNY ? `${fmtLong(trip.start)} · sale 21:15 hs` : `${fmtLong(trip.start)} · horario a confirmar`,
+    route:`Ezeiza → ${isNY ? 'JFK' : first.name}`,
+    detail: isNY ? `Llega ${fmtLong(addDays(trip.start, 1))}, 06:59 hs · American, directo, ≈10 h 44 min` : 'Horario a confirmar',
+    price: isNY ? 'Desde ≈ US$792 ida y vuelta (referencia)' : 'Precio a confirmar',
     mapQ:'Aeropuerto Internacional Ezeiza Buenos Aires'
   }));
   DAYS.forEach(d => {
@@ -711,10 +850,12 @@ function renderDays(){
     renderDayCard(d, card);
     wrap.appendChild(card);
   });
+  const lastIsNY = last.id === 'ny';
   wrap.appendChild(flightCard({
-    title:'Vuelo de vuelta', dateLbl:`${fmtLong(trip.end)} · sale 09:10 hs`, route:'Miami → Ezeiza',
-    detail:'Aerolíneas Argentinas, directo · llega 19:15 hs (referencia)', price:'Desde US$577 ida y vuelta (referencia)',
-    mapQ:'Miami International Airport'
+    title:'Vuelo de vuelta', dateLbl: `${fmtLong(trip.end)} · horario a confirmar`,
+    route:`${lastIsNY ? 'JFK' : last.name} → Ezeiza`,
+    detail:'Horario a confirmar', price:'Precio a confirmar',
+    mapQ: lastIsNY ? 'John F. Kennedy International Airport New York' : `${last.name} airport`
   }));
 }
 
@@ -850,21 +991,22 @@ document.getElementById('iRemove').addEventListener('click', () => {
   document.getElementById('dlgInfo').close();
 });
 
-/* Buscar actividades sin ubicar: al elegir una, se abre el horario con el día ya elegido */
+/* Buscar actividades sin ubicar del destino del día */
 function openSearch(dayId){
   searchDay = dayId;
   const box = document.getElementById('sTags');
   box.innerHTML = '';
-  const list = unplaced();
+  const c = dayCity(dayId);
+  const list = unplaced().filter(a => a.city === c);
   if (!list.length) {
-    box.innerHTML = '<p class="hint">Todas las actividades ya están en algún día.</p>';
+    box.innerHTML = '<p class="hint">Todas las actividades de este destino ya están en algún día.</p>';
   }
   list.forEach(a => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'stag';
-    paintItem(b, CAT[a.cat].color);
-    b.innerHTML = `<span>${esc(a.name)}</span><span class="m">${esc(cityOf(a).label)}</span>` + (a.cat === 'nba' ? nbaHTML() : '');
+    paintItem(b, cityOf(a).color);
+    b.innerHTML = `<span>${esc(a.name)}</span><span class="m">${esc(CAT[a.cat].label)}</span>` + (a.cat === 'nba' ? nbaHTML() : '');
     b.addEventListener('click', () => {
       document.getElementById('dlgSearch').close();
       openDialog({act:a.id, day:searchDay});
@@ -876,22 +1018,24 @@ function openSearch(dayId){
 document.getElementById('sClose').addEventListener('click', () => document.getElementById('dlgSearch').close());
 
 function renderAll(){
+  renderHeader();
   renderPool();
   renderDays();
 }
 
-/* Diálogo de horario: sólo ofrece los días en que el lugar abre */
+/* Diálogo de horario: sólo ofrece los días del destino en que el lugar abre */
 function openDialog(opts){
   hidePreview(true);
+  const actList = tripActs();
   pending = {
-    act: opts.act || ACTS.find(a => !a.fixed).id,
+    act: opts.act || (actList[0] && actList[0].id),
     day: opts.day || null,
     replaceUid: opts.replaceUid || null,
     replaceDay: opts.replaceDay || null
   };
   const selA = document.getElementById('selAct');
-  selA.innerHTML = ACTS.filter(a => !a.fixed && a.cat !== 'vuelo').map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
-  selA.value = pending.act;
+  selA.innerHTML = actList.map(a => `<option value="${a.id}">${esc(a.name)} · ${esc(cityOf(a).label)}</option>`).join('');
+  if (pending.act) selA.value = pending.act;
   document.getElementById('inNote').value = opts.note || '';
   document.getElementById('dlgTitle').textContent = pending.replaceUid ? 'Cambiar horario' : 'Elegí el horario';
   document.getElementById('err').textContent = '';
@@ -901,11 +1045,11 @@ function openDialog(opts){
 
 function refreshDayOptions(preferDay, forcedTime){
   const a = A[document.getElementById('selAct').value];
-  const days = allowedDays(a);
+  const days = a ? allowedDays(a) : [];
   const selD = document.getElementById('selDay');
   if (!days.length) {
     selD.innerHTML = '<option value="">Sin días disponibles</option>';
-    document.getElementById('hint').textContent = 'Ese lugar no abre en ningún día del viaje.';
+    document.getElementById('hint').textContent = 'Ese lugar no abre en ningún día de su destino.';
     return;
   }
   selD.innerHTML = days.map(d => `<option value="${d.id}">Día ${d.n} · ${esc(d.label)}</option>`).join('');
@@ -916,8 +1060,8 @@ function refreshDayOptions(preferDay, forcedTime){
 function updateHint(forcedTime){
   const a = A[document.getElementById('selAct').value];
   const dayId = document.getElementById('selDay').value;
-  const h = dayId ? hoursOn(a, dayId) : null;
-  document.getElementById('hint').textContent = a.hrs
+  const h = dayId && a ? hoursOn(a, dayId) : null;
+  document.getElementById('hint').textContent = a && a.hrs
     ? `Ese día: ${h || 'sin dato'}`
     : 'Sin horario fijo: elegí la hora que quieras';
   if (forcedTime) document.getElementById('inTime').value = forcedTime;
@@ -932,6 +1076,7 @@ document.getElementById('ok').addEventListener('click', () => {
   const time = document.getElementById('inTime').value;
   const note = document.getElementById('inNote').value.trim();
   const err = document.getElementById('err');
+  if (!act) { err.textContent = 'Elegí una actividad.'; return; }
   if (!day) { err.textContent = 'Elegí un día.'; return; }
   if (!time) { err.textContent = 'Elegí una hora.'; return; }
   if (pending.replaceUid && pending.replaceDay) {
@@ -948,7 +1093,7 @@ document.getElementById('cancel').addEventListener('click', () => document.getEl
 let mapTimer = null;
 function updateNewMap(){
   const name = document.getElementById('nName').value.trim();
-  const city = cityOf({city: document.getElementById('nCity').value}).label;
+  const city = labelOf(document.getElementById('nCity').value);
   const qField = document.getElementById('nQ');
   if (!qField.dataset.touched) qField.value = name ? `${name} ${city}` : '';
   const q = qField.value.trim() || city;
@@ -962,6 +1107,7 @@ document.getElementById('btnNew').addEventListener('click', () => {
   document.getElementById('nImg').value = '';
   document.getElementById('nFree').checked = false;
   document.getElementById('nErr').textContent = '';
+  document.getElementById('nCity').innerHTML = sortedDests().map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
   updateNewMap();
   document.getElementById('dlgNew').showModal();
 });
@@ -975,7 +1121,7 @@ document.getElementById('nSave').addEventListener('click', () => {
   if (!name) { err.textContent = 'Escribí un nombre.'; return; }
   const city = document.getElementById('nCity').value;
   const cat = document.getElementById('nCat').value;
-  const q = document.getElementById('nQ').value.trim() || `${name} ${cityOf({city}).label}`;
+  const q = document.getElementById('nQ').value.trim() || `${name} ${labelOf(city)}`;
   const img = document.getElementById('nImg').value.trim();
   custom.push({id:'c' + newUid(), name, cat, free:document.getElementById('nFree').checked, city, q, wiki:'', img});
   rebuildActs();
