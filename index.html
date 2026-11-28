@@ -32,6 +32,10 @@ h1{font-size:20px;font-weight:500;margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .dchip{font-size:12px;border:1px solid;border-radius:999px;padding:2px 10px;white-space:nowrap}
 .triperr{font-size:12px;color:var(--err);min-height:16px;width:100%}
+.tripmsg{font-size:12px;color:var(--muted);width:100%;white-space:pre-line}
+.tgroup{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;width:100%}
+.tgroup .chips{width:auto}
+.glbl{font-size:12px;color:var(--muted)}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;padding:14px 24px 32px;align-items:start}
 .wrap.nopool{grid-template-columns:minmax(0,1fr)}
 .wrap.nopool .pool{display:none}
@@ -141,11 +145,15 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
     <div>
       <h1>Itinerario de viaje · Abril 2027</h1>
       <div class="trip">
-        <label>Sale de Argentina <input type="date" id="tStart"></label>
-        <label>Vuelve a Argentina <input type="date" id="tEnd"></label>
-        <button class="btn" id="btnDest">Destinos</button>
-        <div class="chips" id="destChips"></div>
+        <div class="tgroup">
+          <span class="glbl">Destinos</span>
+          <div class="chips" id="destChips"></div>
+          <button class="btn" id="btnDest">Editar destinos</button>
+        </div>
+        <label>Ida <input type="date" id="tStart"></label>
+        <label>Vuelta <input type="date" id="tEnd"></label>
         <div class="triperr" id="tripErr"></div>
+        <div class="tripmsg" id="tripMsg"></div>
       </div>
     </div>
   </div>
@@ -209,7 +217,7 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
 
 <dialog id="dlgDest" class="wide">
   <h2>Destinos del viaje</h2>
-  <p class="hint">Cada destino empieza el día que llegás ahí. Cada día toma el destino que le corresponde y sólo acepta actividades de ese destino.</p>
+  <p class="hint">Cada destino empieza el día que llegás ahí. Si cambiás fechas, las actividades se mueven solas al día abierto más cercano de su destino.</p>
   <div id="dList" style="margin-top:12px"></div>
   <label class="f">Agregar destino</label>
   <div class="drow">
@@ -354,17 +362,18 @@ function cityForDate(s){
 
 /* Validación del viaje y de los destinos */
 function validateTrip(t, dests){
-  if (!t.start || !t.end || t.start >= t.end) return 'La vuelta tiene que ser después de la salida.';
+  if (!t.start || !t.end || t.start >= t.end) return 'La vuelta tiene que ser después de la ida.';
   if (!dests.length) return 'Tiene que haber al menos un destino.';
   const froms = new Set();
   for (const d of dests) {
     if (!d.name || !d.name.trim()) return 'Cada destino necesita un nombre.';
-    if (!d.from || d.from <= t.start || d.from > t.end) return `La llegada a ${d.name} tiene que caer entre la salida y la vuelta.`;
+    if (!d.from) return `Falta la fecha de llegada a ${d.name}.`;
     if (froms.has(d.from)) return 'Dos destinos no pueden empezar el mismo día.';
     froms.add(d.from);
   }
   return null;
 }
+const diffDays = (a, b) => { const p = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); }; return Math.round((p(b) - p(a)) / 864e5); };
 
 /* Eventos de fecha fija: no se mueven. Aparecen sólo si su fecha está en el viaje y su destino coincide con el del día. */
 const BASE_ACTS = [
@@ -537,11 +546,38 @@ function applyData(data){
   return true;
 }
 
-/* Aplica el viaje: arma los días y completa las listas vacías */
+/* Recalcula los planes: si el día ya no está en el viaje, no es del destino del lugar, o el lugar no abre ese día,
+   la actividad pasa al día abierto más cercano de su destino. Si no hay ninguno, vuelve a la lista. */
+function reflow(){
+  const entries = [];
+  Object.keys(state).forEach(date => { (state[date] || []).forEach(en => entries.push({en, date})); state[date] = []; });
+  const moves = [];
+  let sinDia = 0;
+  entries.forEach(({en, date}) => {
+    const a = A[en.act];
+    if (!a || a.fixed) return;
+    const fits = d => d.city === a.city && (!a.hrs || !isClosed(hoursOn(a, d.id)));
+    const same = DAYS.find(d => d.id === date);
+    let target = same && fits(same) ? same : null;
+    if (!target) target = DAYS.find(d => d.id > date && fits(d)) || [...DAYS].reverse().find(d => d.id < date && fits(d)) || null;
+    if (!target) { sinDia++; return; }
+    state[target.id].push(en);
+    if (target.id !== date) moves.push(`${a.name}: ${fmtShort(date)} → ${fmtShort(target.id)}`);
+  });
+  const lines = [];
+  if (moves.length) lines.push(`Moví ${moves.length} ${moves.length === 1 ? 'actividad' : 'actividades'} al día abierto más cercano: ` + moves.slice(0, 6).join(' · ') + (moves.length > 6 ? ' …' : ''));
+  if (sinDia) lines.push(`${sinDia} ${sinDia === 1 ? 'actividad no tiene' : 'actividades no tienen'} día disponible en el viaje; volvieron a la lista.`);
+  const fixedOut = ACTS.filter(a => a.fixed && inTrip(a.city) && !Object.keys(a.fixed).some(d => DAYS.some(x => x.id === d && x.city === a.city)));
+  if (fixedOut.length) lines.push(`Partidos fijos que quedan fuera de los días del viaje (no se mueven): ${fixedOut.map(a => a.name).join(', ')}.`);
+  document.getElementById('tripMsg').textContent = lines.join('\n');
+}
+
+/* Aplica el viaje: arma los días, completa las listas vacías y recalcula los planes */
 function applyTrip(){
   rebuildActs();
   buildDays();
   DAYS.forEach(d => { if (!state[d.id]) state[d.id] = []; });
+  reflow();
 }
 
 (function init(){
@@ -569,18 +605,16 @@ function renderHeader(){
 function fmtShort(s){ const [,m,d] = partsOf(s); return `${d}/${m}`; }
 
 function onTripInput(){
-  const t = {
-    start: document.getElementById('tStart').value,
-    end: document.getElementById('tEnd').value
-  };
+  const start = document.getElementById('tStart').value;
+  const end = document.getElementById('tEnd').value;
   const err = document.getElementById('tripErr');
-  const e = validateTrip({...t}, trip.dests);
-  if (!t.start || !t.end || e) {
-    err.textContent = e || 'Completá las dos fechas.';
-    return;
-  }
+  if (!start || !end) { err.textContent = 'Completá las dos fechas.'; return; }
+  if (start >= end) { err.textContent = 'La vuelta tiene que ser después de la ida.'; return; }
   err.textContent = '';
-  trip = {...trip, ...t};
+  /* Si cambia la ida, los destinos se corren la misma cantidad de días */
+  const delta = start !== trip.start ? diffDays(trip.start, start) : 0;
+  const dests = trip.dests.map(d => ({...d, from: delta ? addDays(d.from, delta) : d.from}));
+  trip = {...trip, start, end, dests};
   applyTrip(); save(); renderAll();
 }
 ['tStart','tEnd'].forEach(id => document.getElementById(id).addEventListener('change', onTripInput));
