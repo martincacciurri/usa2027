@@ -26,6 +26,10 @@ header{padding:20px 24px 14px;border-bottom:1px solid var(--line);display:flex;a
 .hl{display:flex;align-items:center;gap:14px;min-width:0}
 .logo{width:56px;height:56px;border-radius:12px;background:#fff;padding:4px;flex:none}
 h1{font-size:20px;font-weight:500;margin:0}
+.trip{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:10px;align-items:flex-end}
+.trip label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.trip input[type=date]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;color-scheme:dark}
+.triperr{font-size:12px;color:var(--err);min-height:16px;width:100%}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;padding:14px 24px 32px;align-items:start}
 .wrap.nopool{grid-template-columns:minmax(0,1fr)}
 .wrap.nopool .pool{display:none}
@@ -94,7 +98,7 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
 .pop .pt{padding:8px 10px 2px;font-size:14px;font-weight:500}
 .pop .pm{padding:0 10px 8px;font-size:12px;color:var(--muted)}
 .gmap{display:block;margin:0 10px 10px;padding:10px;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none;font-weight:500;font:inherit;cursor:pointer;width:calc(100% - 20px)}
-/* Modal de información de una actividad */
+/* Ventana de información */
 .ib{display:grid;grid-template-columns:1fr 1fr;min-height:260px}
 .ib .pic{background:var(--panel2);position:relative;min-height:240px;overflow:hidden}
 .ib .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
@@ -129,6 +133,12 @@ iframe.map{width:100%;height:220px;border:1px solid var(--line);border-radius:8p
     <img class="logo" src="logo.png" alt="Logo Estados Unidos">
     <div>
       <h1>Itinerario · Nueva York y Miami · Abril 2027</h1>
+      <div class="trip">
+        <label>Sale de Argentina <input type="date" id="tStart"></label>
+        <label>Vuelve a Argentina <input type="date" id="tEnd"></label>
+        <label>Vuelo a Miami <input type="date" id="tMia"></label>
+        <div class="triperr" id="tripErr"></div>
+      </div>
     </div>
   </div>
   <button class="btn" id="btnPool">Mostrar actividades</button>
@@ -254,7 +264,8 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 
-const KEY = 'itinerario-usa-2027-v1';
+const KEY = 'itinerario-usa-2027-v2';
+const KEY_V1 = 'itinerario-usa-2027-v1';
 /* En equipos con mouse se muestra la vista previa al pasar el cursor; en táctiles, el tap abre la ventana de información */
 const HOVER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -281,10 +292,23 @@ const KNICKS_TICKETS = 'https://www.ticketmaster.com/new-york-knicks-tickets/art
 const NETS_TICKETS = 'https://www.nba.com/nets/tickets';
 const HEAT_TICKETS = 'https://www.nba.com/heat/tickets';
 
-/* hrs: horario por día de la semana (0 = domingo ... 6 = sábado); "all" = resto de los días.
-   Si un día no tiene valor y no hay "all", figura como cerrado.
-   fixed: eventos con fecha fija (partidos, vuelos). Se muestran solos en su día y no se mueven. Horarios en hora de Nueva York (igual que Miami).
-   Un evento fijo sólo aparece si su ciudad coincide con la del día (los vuelos no tienen esa restricción). */
+/* Fechas: el viaje se define con salida, vuelta y vuelo a Miami. Los días van desde el día después de salir hasta la vuelta.
+   Los días de Nueva York son los anteriores al vuelo a Miami; los de Miami, desde ese día. */
+const DEFAULT_TRIP = {start:'2027-04-02', end:'2027-04-16', mia:'2027-04-13'};
+const ID_DATE = {d1:'2027-04-03',d2:'2027-04-04',d3:'2027-04-05',d4:'2027-04-06',d5:'2027-04-07',d6:'2027-04-08',d7:'2027-04-09',d8:'2027-04-10',d9:'2027-04-11',d10:'2027-04-12',m1:'2027-04-13',m2:'2027-04-14',m3:'2027-04-15',m4:'2027-04-16'};
+
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const SEMANA = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const partsOf = s => s.split('-').map(Number);
+const wdayOf = s => { const [y,m,d] = partsOf(s); return new Date(Date.UTC(y, m-1, d)).getUTCDay(); };
+const addDays = (s, n) => { const [y,m,d] = partsOf(s); return new Date(Date.UTC(y, m-1, d+n)).toISOString().slice(0,10); };
+const fmtLong = s => { const [,m,d] = partsOf(s); return `${SEMANA[wdayOf(s)]} ${d} de ${MESES[m-1]}`; };
+const cityForDate = s => (s >= trip.mia ? 'mia' : 'ny');
+function tripValid(t){
+  return !!(t.start && t.end && t.mia) && t.start < t.end && t.start < t.mia && t.mia <= t.end;
+}
+
+/* Eventos de fecha fija: no se mueven. Sólo aparecen si caen dentro del viaje y su ciudad coincide con la del día (los vuelos no tienen esa restricción). */
 const BASE_ACTS = [
   {id:'intrepid',  name:'Intrepid Museum', cat:'museo', free:false, city:'ny', q:'Intrepid Sea, Air & Space Museum New York', wiki:'Intrepid Sea, Air & Space Museum',
    hrs:{all:'10:00 a 17:00'}, tickets:'https://www.intrepidmuseum.org/ticket-information'},
@@ -317,15 +341,16 @@ const BASE_ACTS = [
    hrs:{all:'9:30 a 16:30 (visitas guiadas 11:30, 12:30, 13:30 y 14:30)', 2:'Cerrado (martes)'}, tickets:'https://vizcaya.org/'},
   {id:'bayside',   name:'Bayside Marketplace', cat:'compras', free:true, city:'mia', q:'Bayside Marketplace Miami', wiki:'Bayside Marketplace'},
 
-  /* Eventos de fecha fija: no se mueven ni se borran */
-  {id:'knicks-bos', name:'Knicks vs Boston (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{d2:'19:30'}, tickets:KNICKS_TICKETS},
-  {id:'knicks-det', name:'Knicks vs Pistons (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{d7:'19:00'}, tickets:KNICKS_TICKETS},
-  {id:'knicks-pac', name:'Knicks vs Pacers (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{d9:'18:00'}, tickets:KNICKS_TICKETS},
-  {id:'nets-tor',   name:'Nets vs Toronto (Brooklyn)', cat:'nba', free:false, city:'ny', q:'Barclays Center Brooklyn', wiki:'Barclays Center', fixed:{d9:'18:00'}, tickets:NETS_TICKETS},
-  {id:'heat-76',    name:'Heat vs 76ers (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{d6:'19:00'}, tickets:HEAT_TICKETS},
-  {id:'heat-wiz',   name:'Heat vs Wizards (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{d7:'20:00'}, tickets:HEAT_TICKETS},
-  {id:'heat-magic', name:'Heat vs Magic (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{d9:'18:00'}, tickets:HEAT_TICKETS},
-  {id:'vuelo-tras', name:'Vuelo Nueva York → Miami (JFK → MIA)', cat:'vuelo', free:false, city:'ny', q:'John F. Kennedy International Airport New York', wiki:'', fixed:{m1:'A confirmar'}}
+  /* Eventos de fecha fija */
+  {id:'knicks-bos', name:'Knicks vs Boston (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-04':'19:30'}, tickets:KNICKS_TICKETS},
+  {id:'knicks-det', name:'Knicks vs Pistons (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-09':'19:00'}, tickets:KNICKS_TICKETS},
+  {id:'knicks-pac', name:'Knicks vs Pacers (MSG)', cat:'nba', free:false, city:'ny', q:'Madison Square Garden New York', wiki:'Madison Square Garden', fixed:{'2027-04-11':'18:00'}, tickets:KNICKS_TICKETS},
+  {id:'nets-tor',   name:'Nets vs Toronto (Brooklyn)', cat:'nba', free:false, city:'ny', q:'Barclays Center Brooklyn', wiki:'Barclays Center', fixed:{'2027-04-11':'18:00'}, tickets:NETS_TICKETS},
+  {id:'heat-76',    name:'Heat vs 76ers (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-08':'19:00'}, tickets:HEAT_TICKETS},
+  {id:'heat-wiz',   name:'Heat vs Wizards (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-09':'20:00'}, tickets:HEAT_TICKETS},
+  {id:'heat-magic', name:'Heat vs Magic (Miami)', cat:'nba', free:false, city:'mia', q:'Kaseya Center Miami', wiki:'Kaseya Center', fixed:{'2027-04-11':'18:00'}, tickets:HEAT_TICKETS},
+  /* La fecha de este vuelo se toma de "Vuelo a Miami" (se actualiza en applyTrip) */
+  {id:'vuelo-tras', name:'Vuelo Nueva York → Miami (JFK → MIA)', cat:'vuelo', free:false, city:'ny', q:'John F. Kennedy International Airport New York', wiki:'', fixed:{}}
 ];
 
 let custom = [];
@@ -336,23 +361,6 @@ function rebuildActs(){
   A = Object.fromEntries(ACTS.map(a => [a.id, a]));
 }
 rebuildActs();
-
-const DAYS = [
-  {id:'d1', n:1,  city:'ny',  date:'2027-04-03', label:'Sábado 3 de abril'},
-  {id:'d2', n:2,  city:'ny',  date:'2027-04-04', label:'Domingo 4 de abril'},
-  {id:'d3', n:3,  city:'ny',  date:'2027-04-05', label:'Lunes 5 de abril'},
-  {id:'d4', n:4,  city:'ny',  date:'2027-04-06', label:'Martes 6 de abril'},
-  {id:'d5', n:5,  city:'ny',  date:'2027-04-07', label:'Miércoles 7 de abril'},
-  {id:'d6', n:6,  city:'ny',  date:'2027-04-08', label:'Jueves 8 de abril'},
-  {id:'d7', n:7,  city:'ny',  date:'2027-04-09', label:'Viernes 9 de abril'},
-  {id:'d8', n:8,  city:'ny',  date:'2027-04-10', label:'Sábado 10 de abril'},
-  {id:'d9', n:9,  city:'ny',  date:'2027-04-11', label:'Domingo 11 de abril'},
-  {id:'d10',n:10, city:'ny',  date:'2027-04-12', label:'Lunes 12 de abril'},
-  {id:'m1', n:11, city:'mia', date:'2027-04-13', label:'Martes 13 de abril'},
-  {id:'m2', n:12, city:'mia', date:'2027-04-14', label:'Miércoles 14 de abril'},
-  {id:'m3', n:13, city:'mia', date:'2027-04-15', label:'Jueves 15 de abril'},
-  {id:'m4', n:14, city:'mia', date:'2027-04-16', label:'Viernes 16 de abril'}
-];
 
 const DEFAULT_PLAN = {
   d1:[{act:'intrepid',time:'10:00'},{act:'flatiron',time:'15:00'},{act:'empire',time:'19:00'}],
@@ -369,6 +377,21 @@ const DEFAULT_PLAN = {
   m4:[]
 };
 
+/* Días del viaje, generados a partir de las fechas */
+let DAYS = [];
+let trip = {...DEFAULT_TRIP};
+function buildDays(){
+  const out = [];
+  let s = addDays(trip.start, 1), n = 1;
+  while (s <= trip.end) {
+    out.push({id:s, n, city:cityForDate(s), date:s, label:fmtLong(s)});
+    s = addDays(s, 1); n++;
+  }
+  DAYS = out;
+}
+const cityOf = a => CITY[a.city];
+const dayById = id => DAYS.find(d => d.id === id);
+
 let uidCounter = 0;
 const newUid = () => 'u' + Date.now().toString(36) + (uidCounter++);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -381,13 +404,11 @@ const dirLink = (pts, mode) => {
   if (mid.length) url += `&waypoints=${encodeURIComponent(mid.join('|'))}`;
   return url;
 };
-const cityOf = a => CITY[a.city];
-const dayById = id => DAYS.find(d => d.id === id);
-const weekdayOf = id => new Date(dayById(id).date + 'T12:00:00').getDay();
 
+/* dayId es la fecha (AAAA-MM-DD) */
 function hoursOn(a, dayId){
   if (!a.hrs) return null;
-  const w = weekdayOf(dayId);
+  const w = wdayOf(dayId);
   if (a.hrs[w] !== undefined) return a.hrs[w];
   return a.hrs.all || null;
 }
@@ -396,10 +417,11 @@ function allowedDays(a){
   return DAYS.filter(d => !a.hrs || !isClosed(hoursOn(a, d.id)));
 }
 
-/* Eventos fijos que corresponden a un día: vuelos siempre; partidos sólo si la ciudad coincide */
+/* Eventos fijos que corresponden a un día */
 const sortKey = t => /^\d/.test(t) ? t : 'zz' + t;
 function fixedHereFor(dayId){
   const day = dayById(dayId);
+  if (!day) return [];
   return ACTS.filter(a => a.fixed && a.fixed[dayId] && (a.cat === 'vuelo' || a.city === day.city));
 }
 /* Entradas de un día: las del usuario más los eventos de fecha fija */
@@ -418,15 +440,28 @@ function unplaced(){
 
 function freshPlan(){
   const o = {};
-  for (const [d, arr] of Object.entries(DEFAULT_PLAN)) o[d] = arr.map(e => ({uid:newUid(), act:e.act, time:e.time, note:''}));
+  for (const [d, arr] of Object.entries(DEFAULT_PLAN)) {
+    o[ID_DATE[d]] = arr.map(e => ({uid:newUid(), act:e.act, time:e.time, note:''}));
+  }
   return o;
 }
 function load(){
-  try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch(e){}
+  try {
+    const s2 = localStorage.getItem(KEY);
+    if (s2) return JSON.parse(s2);
+    const s1 = localStorage.getItem(KEY_V1);
+    if (s1) return migrate(JSON.parse(s1));
+  } catch(e){}
   return null;
 }
+/* Pasa los datos de la versión anterior (días numerados) a fechas */
+function migrate(o){
+  const plan = {};
+  if (o && o.plan) Object.entries(o.plan).forEach(([k, arr]) => { plan[ID_DATE[k] || k] = arr; });
+  return {trip:{...DEFAULT_TRIP}, plan, custom: Array.isArray(o && o.custom) ? o.custom : []};
+}
 function save(){
-  try { localStorage.setItem(KEY, JSON.stringify({plan: state, custom})); } catch(e){}
+  try { localStorage.setItem(KEY, JSON.stringify({trip, plan: state, custom})); } catch(e){}
 }
 
 let state = freshPlan();
@@ -438,20 +473,54 @@ function applyData(data){
   if (!data || !data.plan) return false;
   state = data.plan;
   custom = Array.isArray(data.custom) ? data.custom : [];
+  trip = (data.trip && tripValid(data.trip)) ? {...data.trip} : {...DEFAULT_TRIP};
   rebuildActs();
-  DAYS.forEach(d => { if (!state[d.id]) state[d.id] = []; });
   return true;
+}
+
+/* Aplica las fechas del viaje: arma los días, el vuelo a Miami y los eventos */
+function applyTrip(){
+  const v = BASE_ACTS.find(a => a.id === 'vuelo-tras');
+  v.fixed = {[trip.mia]:'A confirmar'};
+  rebuildActs();
+  buildDays();
+  DAYS.forEach(d => { if (!state[d.id]) state[d.id] = []; });
 }
 
 (function init(){
   const saved = load();
   if (saved && saved.plan) applyData(saved);
-  DAYS.forEach(d => { if (!state[d.id]) state[d.id] = []; });
+  applyTrip();
+  setTripInputs();
   const sel = document.getElementById('nCat');
   sel.innerHTML = Object.entries(CAT).filter(([k]) => k !== 'vuelo').map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join('');
   renderLegend();
   renderAll();
 })();
+
+/* Fechas del viaje en el encabezado */
+function setTripInputs(){
+  document.getElementById('tStart').value = trip.start;
+  document.getElementById('tEnd').value = trip.end;
+  document.getElementById('tMia').value = trip.mia;
+}
+function onTripInput(){
+  const t = {
+    start: document.getElementById('tStart').value,
+    end: document.getElementById('tEnd').value,
+    mia: document.getElementById('tMia').value
+  };
+  const err = document.getElementById('tripErr');
+  if (!tripValid(t)) {
+    err.textContent = 'Revisá las fechas: la vuelta tiene que ser después de la salida, y el vuelo a Miami tiene que caer entre ambas.';
+    return;
+  }
+  err.textContent = '';
+  trip = t;
+  applyTrip();
+  save(); renderAll();
+}
+['tStart','tEnd','tMia'].forEach(id => document.getElementById(id).addEventListener('change', onTripInput));
 
 function renderLegend(){
   const box = document.getElementById('legend');
@@ -628,13 +697,13 @@ function renderDayCard(d, card){
   });
 }
 
-/* Línea de tiempo: vuelo de ida, los días y vuelo de vuelta */
+/* Línea de tiempo: vuelo de ida (día de salida), los días del viaje y el vuelo de vuelta (día de regreso) */
 function renderDays(){
   const wrap = document.getElementById('days');
   wrap.innerHTML = '';
   wrap.appendChild(flightCard({
-    title:'Vuelo de ida', dateLbl:'Viernes 2 de abril · sale 21:15 hs', route:'Ezeiza → JFK',
-    detail:'Llega sábado 3 de abril, 06:59 hs · American, directo, ≈10 h 44 min', price:'Desde ≈ US$792 ida y vuelta',
+    title:'Vuelo de ida', dateLbl:`${fmtLong(trip.start)} · sale 21:15 hs`, route:'Ezeiza → JFK',
+    detail:`Llega ${fmtLong(addDays(trip.start, 1))}, 06:59 hs · American, directo, ≈10 h 44 min`, price:'Desde ≈ US$792 ida y vuelta (referencia)',
     mapQ:'Aeropuerto Internacional Ezeiza Buenos Aires'
   }));
   DAYS.forEach(d => {
@@ -643,8 +712,8 @@ function renderDays(){
     wrap.appendChild(card);
   });
   wrap.appendChild(flightCard({
-    title:'Vuelo de vuelta', dateLbl:'Viernes 16 de abril · sale 09:10 hs', route:'Miami → Ezeiza',
-    detail:'Aerolíneas Argentinas, directo · llega 19:15 hs (referencia)', price:'Desde US$577 ida y vuelta',
+    title:'Vuelo de vuelta', dateLbl:`${fmtLong(trip.end)} · sale 09:10 hs`, route:'Miami → Ezeiza',
+    detail:'Aerolíneas Argentinas, directo · llega 19:15 hs (referencia)', price:'Desde US$577 ida y vuelta (referencia)',
     mapQ:'Miami International Airport'
   }));
 }
